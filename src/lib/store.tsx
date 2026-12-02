@@ -13,6 +13,7 @@ export type MenuItem = {
   diet: "veg" | "non-veg";
   portions: number;
   emoji: string;
+  image: string;
 };
 export type OrderStatus = "placed" | "cooking" | "ready" | "served" | "paid";
 export type Order = {
@@ -47,29 +48,29 @@ type State = {
 
 const MENU: MenuItem[] = [
   // Veg
-  { id: "m2", name: "Paneer Butter Masala", price: 240, category: "Veg", section: "Veg", diet: "veg", portions: 8, emoji: "🧈" },
-  { id: "m3", name: "Masala Dosa", price: 140, category: "Veg", section: "Veg", diet: "veg", portions: 12, emoji: "🥞" },
-  { id: "m5", name: "Veg Thali", price: 200, category: "Veg", section: "Veg", diet: "veg", portions: 7, emoji: "🍱" },
-  { id: "m6", name: "Butter Naan", price: 50, category: "Veg", section: "Veg", diet: "veg", portions: 30, emoji: "🫓" },
-  { id: "m18", name: "Dal Makhani", price: 190, category: "Veg", section: "Veg", diet: "veg", portions: 10, emoji: "🍲" },
-  { id: "m7", name: "Gulab Jamun", price: 90, category: "Veg", section: "Veg", diet: "veg", portions: 15, emoji: "🍮" },
+  { id: "m2", name: "Paneer Butter Masala", price: 240, category: "Veg", section: "Veg", diet: "veg", portions: 8, emoji: "🧈", image: "/images/menu/m2.jpg" },
+  { id: "m3", name: "Masala Dosa", price: 140, category: "Veg", section: "Veg", diet: "veg", portions: 12, emoji: "🥞", image: "/images/menu/m3.jpg" },
+  { id: "m5", name: "Veg Thali", price: 200, category: "Veg", section: "Veg", diet: "veg", portions: 7, emoji: "🍱", image: "/images/menu/m5.jpg" },
+  { id: "m6", name: "Butter Naan", price: 50, category: "Veg", section: "Veg", diet: "veg", portions: 30, emoji: "🫓", image: "/images/menu/m6.jpg" },
+  { id: "m18", name: "Dal Makhani", price: 190, category: "Veg", section: "Veg", diet: "veg", portions: 10, emoji: "🍲", image: "/images/menu/m18.jpg" },
+  { id: "m7", name: "Gulab Jamun", price: 90, category: "Veg", section: "Veg", diet: "veg", portions: 15, emoji: "🍮", image: "/images/menu/m7.jpg" },
   // Non-Veg
-  { id: "m1", name: "Chicken Biryani", price: 280, category: "Non-Veg", section: "Non-Veg", diet: "non-veg", portions: 10, emoji: "🍛" },
-  { id: "m4", name: "Fish Curry & Rice", price: 320, category: "Non-Veg", section: "Non-Veg", diet: "non-veg", portions: 5, emoji: "🐟" },
-  { id: "m9", name: "Butter Chicken", price: 300, category: "Non-Veg", section: "Non-Veg", diet: "non-veg", portions: 10, emoji: "🍗" },
-  { id: "m10", name: "Mutton Rogan Josh", price: 360, category: "Non-Veg", section: "Non-Veg", diet: "non-veg", portions: 8, emoji: "🍖" },
+  { id: "m1", name: "Chicken Biryani", price: 280, category: "Non-Veg", section: "Non-Veg", diet: "non-veg", portions: 10, emoji: "🍛", image: "/images/menu/m1.jpg" },
+  { id: "m4", name: "Fish Curry & Rice", price: 320, category: "Non-Veg", section: "Non-Veg", diet: "non-veg", portions: 5, emoji: "🐟", image: "/images/menu/m4.jpg" },
+  { id: "m9", name: "Butter Chicken", price: 300, category: "Non-Veg", section: "Non-Veg", diet: "non-veg", portions: 10, emoji: "🍗", image: "/images/menu/m9.jpg" },
+  { id: "m10", name: "Mutton Rogan Josh", price: 360, category: "Non-Veg", section: "Non-Veg", diet: "non-veg", portions: 8, emoji: "🍖", image: "/images/menu/m10.jpg" },
   // Starter
-  { id: "m11", name: "Paneer Tikka", price: 190, category: "Starter", section: "Starter", diet: "veg", portions: 12, emoji: "🧀" },
-  { id: "m12", name: "Veg Spring Rolls", price: 150, category: "Starter", section: "Starter", diet: "veg", portions: 14, emoji: "🥟" },
-  { id: "m13", name: "Crispy Chilli Baby Corn", price: 170, category: "Starter", section: "Starter", diet: "veg", portions: 12, emoji: "🌽" },
-  { id: "m14", name: "Chicken 65", price: 220, category: "Starter", section: "Starter", diet: "non-veg", portions: 10, emoji: "🍗" },
-  { id: "m15", name: "Tandoori Chicken Wings", price: 240, category: "Starter", section: "Starter", diet: "non-veg", portions: 9, emoji: "🔥" },
+  { id: "m11", name: "Paneer Tikka", price: 190, category: "Starter", section: "Starter", diet: "veg", portions: 12, emoji: "🧀", image: "/images/menu/m11.jpg" },
+  { id: "m12", name: "Veg Spring Rolls", price: 150, category: "Starter", section: "Starter", diet: "veg", portions: 14, emoji: "🥟", image: "/images/menu/m12.jpg" },
+  { id: "m13", name: "Crispy Chilli Baby Corn", price: 170, category: "Starter", section: "Starter", diet: "veg", portions: 12, emoji: "🌽", image: "/images/menu/m13.jpg" },
+  { id: "m14", name: "Chicken 65", price: 220, category: "Starter", section: "Starter", diet: "non-veg", portions: 10, emoji: "🍗", image: "/images/menu/m14.jpg" },
+  { id: "m15", name: "Tandoori Chicken Wings", price: 240, category: "Starter", section: "Starter", diet: "non-veg", portions: 9, emoji: "🔥", image: "/images/menu/m15.jpg" },
   // Drinks
-  { id: "m8", name: "Mango Lassi", price: 110, category: "Drinks", section: "Drinks", diet: "veg", portions: 12, emoji: "🥭" },
-  { id: "m16", name: "Fresh Lime Soda", price: 80, category: "Drinks", section: "Drinks", diet: "veg", portions: 20, emoji: "🍋" },
-  { id: "m17", name: "Masala Chai", price: 50, category: "Drinks", section: "Drinks", diet: "veg", portions: 25, emoji: "☕" },
-  { id: "m19", name: "Cold Coffee", price: 120, category: "Drinks", section: "Drinks", diet: "veg", portions: 15, emoji: "🧋" },
-  { id: "m20", name: "Chilled Coke", price: 60, category: "Drinks", section: "Drinks", diet: "veg", portions: 24, emoji: "🥤" },
+  { id: "m8", name: "Mango Lassi", price: 110, category: "Drinks", section: "Drinks", diet: "veg", portions: 12, emoji: "🥭", image: "/images/menu/m8.jpg" },
+  { id: "m16", name: "Fresh Lime Soda", price: 80, category: "Drinks", section: "Drinks", diet: "veg", portions: 20, emoji: "🍋", image: "/images/menu/m16.jpg" },
+  { id: "m17", name: "Masala Chai", price: 50, category: "Drinks", section: "Drinks", diet: "veg", portions: 25, emoji: "☕", image: "/images/menu/m17.jpg" },
+  { id: "m19", name: "Cold Coffee", price: 120, category: "Drinks", section: "Drinks", diet: "veg", portions: 15, emoji: "🧋", image: "/images/menu/m19.jpg" },
+  { id: "m20", name: "Chilled Coke", price: 60, category: "Drinks", section: "Drinks", diet: "veg", portions: 24, emoji: "🥤", image: "/images/menu/m20.jpg" },
 ];
 export const STAFF: { name: string; role: Attendance["role"] }[] = [
   { name: "Ravi Kumar", role: "Cashier" }, { name: "Anita Roy", role: "Cashier" },
@@ -136,6 +137,7 @@ function normalizeState(parsed: Partial<State>): State {
     ...m,
     section: m.section ?? "Veg",
     diet: m.diet ?? "veg",
+    image: m.image ?? "/images/menu/m1.jpg",
   }));
 
   return {

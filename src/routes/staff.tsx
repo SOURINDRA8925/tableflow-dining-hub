@@ -656,8 +656,16 @@ function Portions() {
             <h2 className="text-lg font-semibold border-b border-border pb-1">{sec}</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {items.map((m) => (
-                <Card key={m.id} className="flex items-center justify-between p-4">
-                  <span>{m.emoji} {m.name}</span>
+                <Card key={m.id} className="flex items-center justify-between gap-3 p-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img
+                      src={m.image}
+                      alt={m.name}
+                      loading="lazy"
+                      className="h-10 w-10 shrink-0 rounded-md object-cover bg-secondary"
+                    />
+                    <span className="text-sm font-medium truncate">{m.name}</span>
+                  </div>
                   <Input
                     type="number"
                     min={0}
