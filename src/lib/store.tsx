@@ -2,7 +2,18 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { DAY, HOUR } from "./rules";
 
 export type Payment = "cash" | "card" | "upi";
-export type MenuItem = { id: string; name: string; price: number; category: string; portions: number; emoji: string };
+export type MenuSection = "Veg" | "Non-Veg" | "Starter" | "Drinks";
+export const MENU_SECTIONS: readonly MenuSection[] = ["Veg", "Non-Veg", "Starter", "Drinks"];
+export type MenuItem = {
+  id: string;
+  name: string;
+  price: number;
+  category: string;
+  section: MenuSection;
+  diet: "veg" | "non-veg";
+  portions: number;
+  emoji: string;
+};
 export type OrderStatus = "placed" | "cooking" | "ready" | "served" | "paid";
 export type Order = {
   id: string; source: "customer" | "staff"; type: "dine-in" | "takeaway" | "table";
@@ -13,19 +24,52 @@ export type EventBooking = {
   id: string; customer: string; phone: string; occasion: string; date: number; guests: number;
   total: number; deposit: number; status: "pending-permit" | "confirmed" | "rejected" | "cancelled";
 };
+export type HelpRequest = {
+  id: string;
+  table: string;
+  customer: string;
+  topic: string;
+  message?: string;
+  createdAt: number;
+  status: "open" | "acknowledged" | "resolved";
+  handledBy?: string;
+};
 export type Attendance = { id: string; name: string; role: "Cashier" | "Cook" | "Waiter"; date: string; checkIn?: string; checkOut?: string | undefined };
 export type TableLock = { table: string; waiterName: string; sessionId: string; updatedAt: number };
-type State = { menu: MenuItem[]; orders: Order[]; events: EventBooking[]; attendance: Attendance[]; tableLocks?: Record<string, TableLock> };
+type State = {
+  menu: MenuItem[];
+  orders: Order[];
+  events: EventBooking[];
+  attendance: Attendance[];
+  tableLocks?: Record<string, TableLock>;
+  helpRequests?: HelpRequest[];
+};
 
 const MENU: MenuItem[] = [
-  { id: "m1", name: "Chicken Biryani", price: 280, category: "Mains", portions: 10, emoji: "🍛" },
-  { id: "m2", name: "Paneer Butter Masala", price: 240, category: "Mains", portions: 8, emoji: "🧈" },
-  { id: "m3", name: "Masala Dosa", price: 140, category: "South Indian", portions: 12, emoji: "🥞" },
-  { id: "m4", name: "Fish Curry & Rice", price: 320, category: "Mains", portions: 5, emoji: "🐟" },
-  { id: "m5", name: "Veg Thali", price: 200, category: "Thali", portions: 7, emoji: "🍱" },
-  { id: "m6", name: "Butter Naan", price: 50, category: "Breads", portions: 30, emoji: "🫓" },
-  { id: "m7", name: "Gulab Jamun", price: 90, category: "Desserts", portions: 15, emoji: "🍮" },
-  { id: "m8", name: "Mango Lassi", price: 110, category: "Drinks", portions: 0, emoji: "🥭" },
+  // Veg
+  { id: "m2", name: "Paneer Butter Masala", price: 240, category: "Veg", section: "Veg", diet: "veg", portions: 8, emoji: "🧈" },
+  { id: "m3", name: "Masala Dosa", price: 140, category: "Veg", section: "Veg", diet: "veg", portions: 12, emoji: "🥞" },
+  { id: "m5", name: "Veg Thali", price: 200, category: "Veg", section: "Veg", diet: "veg", portions: 7, emoji: "🍱" },
+  { id: "m6", name: "Butter Naan", price: 50, category: "Veg", section: "Veg", diet: "veg", portions: 30, emoji: "🫓" },
+  { id: "m18", name: "Dal Makhani", price: 190, category: "Veg", section: "Veg", diet: "veg", portions: 10, emoji: "🍲" },
+  { id: "m7", name: "Gulab Jamun", price: 90, category: "Veg", section: "Veg", diet: "veg", portions: 15, emoji: "🍮" },
+  // Non-Veg
+  { id: "m1", name: "Chicken Biryani", price: 280, category: "Non-Veg", section: "Non-Veg", diet: "non-veg", portions: 10, emoji: "🍛" },
+  { id: "m4", name: "Fish Curry & Rice", price: 320, category: "Non-Veg", section: "Non-Veg", diet: "non-veg", portions: 5, emoji: "🐟" },
+  { id: "m9", name: "Butter Chicken", price: 300, category: "Non-Veg", section: "Non-Veg", diet: "non-veg", portions: 10, emoji: "🍗" },
+  { id: "m10", name: "Mutton Rogan Josh", price: 360, category: "Non-Veg", section: "Non-Veg", diet: "non-veg", portions: 8, emoji: "🍖" },
+  // Starter
+  { id: "m11", name: "Paneer Tikka", price: 190, category: "Starter", section: "Starter", diet: "veg", portions: 12, emoji: "🧀" },
+  { id: "m12", name: "Veg Spring Rolls", price: 150, category: "Starter", section: "Starter", diet: "veg", portions: 14, emoji: "🥟" },
+  { id: "m13", name: "Crispy Chilli Baby Corn", price: 170, category: "Starter", section: "Starter", diet: "veg", portions: 12, emoji: "🌽" },
+  { id: "m14", name: "Chicken 65", price: 220, category: "Starter", section: "Starter", diet: "non-veg", portions: 10, emoji: "🍗" },
+  { id: "m15", name: "Tandoori Chicken Wings", price: 240, category: "Starter", section: "Starter", diet: "non-veg", portions: 9, emoji: "🔥" },
+  // Drinks
+  { id: "m8", name: "Mango Lassi", price: 110, category: "Drinks", section: "Drinks", diet: "veg", portions: 12, emoji: "🥭" },
+  { id: "m16", name: "Fresh Lime Soda", price: 80, category: "Drinks", section: "Drinks", diet: "veg", portions: 20, emoji: "🍋" },
+  { id: "m17", name: "Masala Chai", price: 50, category: "Drinks", section: "Drinks", diet: "veg", portions: 25, emoji: "☕" },
+  { id: "m19", name: "Cold Coffee", price: 120, category: "Drinks", section: "Drinks", diet: "veg", portions: 15, emoji: "🧋" },
+  { id: "m20", name: "Chilled Coke", price: 60, category: "Drinks", section: "Drinks", diet: "veg", portions: 24, emoji: "🥤" },
 ];
 export const STAFF: { name: string; role: Attendance["role"] }[] = [
   { name: "Ravi Kumar", role: "Cashier" }, { name: "Anita Roy", role: "Cashier" },
@@ -70,6 +114,37 @@ function seed(): State {
       { id: uid(), customer: "Rajan Kapoor", phone: "99100 11223", occasion: "Corporate Dinner", date: now + 20 * DAY, guests: 25, total: 15000, deposit: 6000, status: "confirmed" },
     ],
     tableLocks: {},
+    helpRequests: [],
+  };
+}
+
+function normalizeState(parsed: Partial<State>): State {
+  const fallback = seed();
+  const savedMenu = Array.isArray(parsed.menu) ? parsed.menu : [];
+  const savedById = new Map(savedMenu.map((m) => [m.id, m]));
+  const mergedMenu: MenuItem[] = MENU.map((def) => {
+    const existing = savedById.get(def.id);
+    if (!existing) return def;
+    return {
+      ...def,
+      portions: typeof existing.portions === "number" ? existing.portions : def.portions,
+      price: typeof existing.price === "number" ? existing.price : def.price,
+    };
+  });
+  const knownIds = new Set(MENU.map((m) => m.id));
+  const extraItems = savedMenu.filter((m) => !knownIds.has(m.id)).map((m) => ({
+    ...m,
+    section: m.section ?? "Veg",
+    diet: m.diet ?? "veg",
+  }));
+
+  return {
+    menu: [...mergedMenu, ...extraItems],
+    orders: Array.isArray(parsed.orders) ? parsed.orders : fallback.orders,
+    events: Array.isArray(parsed.events) ? parsed.events : fallback.events,
+    attendance: Array.isArray(parsed.attendance) ? parsed.attendance : fallback.attendance,
+    tableLocks: parsed.tableLocks ?? {},
+    helpRequests: Array.isArray(parsed.helpRequests) ? parsed.helpRequests : [],
   };
 }
 
@@ -83,9 +158,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       try {
-        const parsed = JSON.parse(raw);
-        if (!parsed.tableLocks) parsed.tableLocks = {};
-        setState(parsed);
+        const normalized = normalizeState(JSON.parse(raw));
+        localStorage.setItem(KEY, JSON.stringify(normalized));
+        setState(normalized);
       } catch {
         setState(seed());
       }
@@ -95,9 +170,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const onStorage = (e: StorageEvent) => {
       if (e.key === KEY && e.newValue) {
         try {
-          const parsed = JSON.parse(e.newValue);
-          if (!parsed.tableLocks) parsed.tableLocks = {};
-          setState(parsed);
+          setState(normalizeState(JSON.parse(e.newValue)));
         } catch {}
       }
     };

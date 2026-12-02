@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { useStore, priceOf, STAFF, dayKey, type Order, type Payment } from "@/lib/store";
+import { useStore, priceOf, STAFF, MENU_SECTIONS, dayKey, type Order, type Payment } from "@/lib/store";
 import { ItemPicker, cartItems } from "@/components/ItemPicker";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { Fingerprint, Lock, User, XCircle, AlertTriangle, Utensils } from "lucide-react";
+import { BellRing, CheckCircle2, ChevronDown, Fingerprint, Lock, User, XCircle, Utensils } from "lucide-react";
 
 export const Route = createFileRoute("/staff")({
   head: () => ({ meta: [
@@ -47,9 +47,29 @@ const TABLES = Array.from({ length: 20 }, (_, i) => String(i + 1));
 const WAITERS = STAFF.filter((s) => s.role === "Waiter");
 
 function Waiter() {
-  const { menu, orders, tableLocks = {}, set, uid } = useStore();
+  const { menu, orders, tableLocks = {}, helpRequests = [], set, uid } = useStore();
   const [table, setTable] = useState("");
+  const [tablePickerOpen, setTablePickerOpen] = useState(false);
+  const tablePickerRef = useRef<HTMLDivElement>(null);
   const [cart, setCart] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (!tablePickerOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (tablePickerRef.current && !tablePickerRef.current.contains(e.target as Node)) {
+        setTablePickerOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setTablePickerOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [tablePickerOpen]);
 
   // Session ID for this tab / waiter device
   const [sessionId] = useState(() => {
@@ -86,10 +106,11 @@ function Waiter() {
     const activeOrders = orders.filter((o) => o.table === t && o.status !== "paid");
     const hasActiveOrders = activeOrders.length > 0;
 
-    // Find who placed orders on this table (e.g. "Arjun Sen" or "Priya Ghosh")
+    // Find who placed staff orders on this table (customer self-orders don't assign/lock a waiter)
+    const staffOrders = activeOrders.filter((o) => o.source === "staff" || Boolean(o.waiter));
     const orderWaiter =
-      activeOrders.find((o) => o.waiter)?.waiter ||
-      activeOrders
+      staffOrders.find((o) => o.waiter)?.waiter ||
+      staffOrders
         .map((o) => {
           const match = o.customer.match(/\((.*?)\)/);
           return match ? match[1]?.replace(/Add-on\s*·\s*/, "").trim() : undefined;
@@ -166,6 +187,7 @@ function Waiter() {
 
     const prevTable = table;
     setTable(t);
+    setTablePickerOpen(false);
 
     set((s) => {
       const nextLocks = { ...(s.tableLocks ?? {}) };
@@ -291,12 +313,79 @@ function Waiter() {
   };
 
   const ready = orders.filter((o) => o.status === "ready");
+  const activeHelp = helpRequests.filter((r) => r.status !== "resolved").slice().reverse();
   const otherOccupiedTables = TABLES.filter((t) => getTableStatus(t).isOtherWaitersTable);
   const myTables = TABLES.filter((t) => getTableStatus(t).isMyTable);
   const freeTables = TABLES.filter((t) => getTableStatus(t).badge === "available");
 
+  const acknowledgeHelp = (id: string) => {
+    set((s) => ({
+      ...s,
+      helpRequests: (s.helpRequests ?? []).map((r) =>
+        r.id === id ? { ...r, status: "acknowledged", handledBy: currentWaiter } : r
+      ),
+    }));
+    toast.success(`${currentWaiter} is heading over to assist.`);
+  };
+
+  const resolveHelp = (id: string) => {
+    set((s) => ({
+      ...s,
+      helpRequests: (s.helpRequests ?? []).map((r) =>
+        r.id === id ? { ...r, status: "resolved", handledBy: r.handledBy ?? currentWaiter } : r
+      ),
+    }));
+    toast("Help request marked resolved.");
+  };
+
   return (
-    <div className="space-y-8 w-full max-w-full">
+    <div className="space-y-6 w-full max-w-full">
+      {activeHelp.length > 0 && (
+        <Card className="border-amber-500/40 bg-amber-500/10 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold flex items-center gap-2 text-amber-950 dark:text-amber-200">
+              <BellRing className="h-4 w-4 text-amber-600 animate-pulse" />
+              Customer Help Requests ({activeHelp.length})
+            </h2>
+            <Badge variant="outline" className="border-amber-500/50 text-amber-800 dark:text-amber-300 text-[11px]">
+              Live alerts from guests
+            </Badge>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {activeHelp.map((r) => (
+              <div
+                key={r.id}
+                className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-card p-3 text-xs shadow-xs"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-semibold text-sm text-foreground">
+                      {r.table === "Counter" ? "Counter" : `Table ${r.table}`} · {r.topic}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">{time(r.createdAt)}</span>
+                  </div>
+                  <div className="text-muted-foreground mt-0.5">Guest: {r.customer}</div>
+                  {r.message && <p className="mt-1 rounded bg-secondary/60 px-2 py-1 text-foreground">{r.message}</p>}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border/50">
+                  {r.status === "open" ? (
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => acknowledgeHelp(r.id)}>
+                      On my way ({currentWaiter.split(" ")[0]})
+                    </Button>
+                  ) : (
+                    <Badge className="bg-emerald-600 text-white text-[10px]">
+                      {r.handledBy ? `${r.handledBy} assisting` : "Acknowledged"}
+                    </Badge>
+                  )}
+                  <Button size="sm" className="h-7 text-xs gap-1" onClick={() => resolveHelp(r.id)}>
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Resolved
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
       <Card className="space-y-4 p-4 sm:p-6 w-full max-w-full">
         <div className="flex items-start sm:items-center justify-between gap-3 border-b border-border pb-3 flex-wrap">
           <div className="min-w-0 flex-1">
@@ -321,7 +410,7 @@ function Waiter() {
           </div>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-2" ref={tablePickerRef}>
           <div className="flex flex-wrap items-start justify-between gap-1 min-w-0">
             <label className="text-sm font-medium text-foreground min-w-0">
               Select Table{" "}
@@ -342,90 +431,95 @@ function Waiter() {
             )}
           </div>
 
-          <Select value={table} onValueChange={selectAndLockTable}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Choose a table..." />
-            </SelectTrigger>
-            <SelectContent>
-              {TABLES.map((t) => {
-                const st = getTableStatus(t);
-                return (
-                  <SelectItem key={t} value={t} disabled={st.disabled}>
-                    {st.isOtherWaitersTable
-                      ? `Table ${t} — 🔒 Occupied by ${st.assignedWaiter}`
-                      : st.isMyTable
-                        ? `Table ${t} — 🍽️ Your Table (${st.assignedWaiter}) · Click to order`
-                        : `Table ${t} (Available)`}
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
-
-          {/* Quick Table Grid (Wraps responsively - NO horizontal scrolling required!) */}
-          <div className="pt-1 space-y-1.5">
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-xs font-medium text-muted-foreground">Select a table to take orders:</span>
-              <span className="text-[11px] text-muted-foreground flex items-center flex-wrap gap-x-2 gap-y-1">
-                <span>
-                  <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 mr-1" />
-                  {freeTables.length} Free
-                </span>
-                {myTables.length > 0 && (
-                  <span>
-                    <span className="inline-block h-2 w-2 rounded-full bg-primary mr-1" />
-                    {myTables.length} Your Table(s)
-                  </span>
-                )}
-                <span>
-                  <span className="inline-block h-2 w-2 rounded-full bg-amber-500 mr-1" />
-                  {otherOccupiedTables.length} Other Staff's Tables
-                </span>
+          <button
+            type="button"
+            aria-expanded={tablePickerOpen}
+            onClick={() => setTablePickerOpen((o) => !o)}
+            className="flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring"
+          >
+            {table ? (
+              <span className="truncate font-medium text-foreground">
+                {isAddOnOrder
+                  ? `Table ${table} — 🍽️ Your Table (${currentWaiter}) · Add-on Mode`
+                  : `Table ${table} — Assigned to ${currentWaiter}`}
               </span>
-            </div>
+            ) : (
+              <span className="text-muted-foreground">Choose a table...</span>
+            )}
+            <ChevronDown
+              className={cn(
+                "h-4 w-4 shrink-0 opacity-50 transition-transform duration-200",
+                tablePickerOpen && "rotate-180"
+              )}
+            />
+          </button>
 
-            <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-10 gap-1.5 pt-0.5">
-              {TABLES.map((t) => {
-                const st = getTableStatus(t);
-                const isCurrent = table === t;
+          {/* Expandable Table Grid Section (shown when upper dropdown is clicked) */}
+          {tablePickerOpen && (
+            <div className="rounded-lg border border-border bg-card/60 p-3 shadow-sm space-y-2">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-xs font-medium text-muted-foreground">Select a table to take orders:</span>
+                <span className="text-[11px] text-muted-foreground flex items-center flex-wrap gap-x-2 gap-y-1">
+                  <span>
+                    <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 mr-1" />
+                    {freeTables.length} Free
+                  </span>
+                  {myTables.length > 0 && (
+                    <span>
+                      <span className="inline-block h-2 w-2 rounded-full bg-primary mr-1" />
+                      {myTables.length} Your Table(s)
+                    </span>
+                  )}
+                  <span>
+                    <span className="inline-block h-2 w-2 rounded-full bg-amber-500 mr-1" />
+                    {otherOccupiedTables.length} Other Staff's Tables
+                  </span>
+                </span>
+              </div>
 
-                return (
-                  <Button
-                    key={t}
-                    type="button"
-                    size="sm"
-                    disabled={st.disabled}
-                    variant={isCurrent ? "default" : "outline"}
-                    className={cn(
-                      "h-10 px-1 text-xs font-medium transition-all flex flex-col items-center justify-center min-w-0",
-                      isCurrent && "ring-2 ring-primary ring-offset-1 font-bold shadow-sm",
-                      st.isOtherWaitersTable &&
-                        "cursor-not-allowed border-amber-500/50 bg-amber-500/10 text-amber-900/60 dark:text-amber-200/60 opacity-60 line-through",
-                      st.isMyTable &&
-                        !isCurrent &&
-                        "border-primary/60 bg-primary/10 text-primary hover:bg-primary/20 font-semibold"
-                    )}
-                    title={st.label}
-                    onClick={() => selectAndLockTable(t)}
-                  >
-                    <div className="flex items-center gap-1 leading-none">
-                      {st.isOtherWaitersTable && <Lock className="h-2.5 w-2.5 text-amber-600 shrink-0" />}
-                      {st.isMyTable && !isCurrent && <Utensils className="h-2.5 w-2.5 text-primary shrink-0" />}
-                      <span>T-{t}</span>
-                    </div>
-                    {st.isOtherWaitersTable && (
-                      <span className="text-[9px] no-underline font-normal truncate max-w-full opacity-80 leading-none mt-0.5">
-                        {st.assignedWaiter?.split(" ")[0]}
-                      </span>
-                    )}
-                    {st.isMyTable && !isCurrent && (
-                      <span className="text-[9px] font-normal text-primary leading-none mt-0.5">Yours</span>
-                    )}
-                  </Button>
-                );
-              })}
+              <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-10 gap-1.5 pt-0.5">
+                {TABLES.map((t) => {
+                  const st = getTableStatus(t);
+                  const isCurrent = table === t;
+
+                  return (
+                    <Button
+                      key={t}
+                      type="button"
+                      size="sm"
+                      disabled={st.disabled}
+                      variant={isCurrent ? "default" : "outline"}
+                      className={cn(
+                        "h-10 px-1 text-xs font-medium transition-all flex flex-col items-center justify-center min-w-0",
+                        isCurrent && "ring-2 ring-primary ring-offset-1 font-bold shadow-sm",
+                        st.isOtherWaitersTable &&
+                          "cursor-not-allowed border-amber-500/50 bg-amber-500/10 text-amber-900/60 dark:text-amber-200/60 opacity-60 line-through",
+                        st.isMyTable &&
+                          !isCurrent &&
+                          "border-primary/60 bg-primary/10 text-primary hover:bg-primary/20 font-semibold"
+                      )}
+                      title={st.label}
+                      onClick={() => selectAndLockTable(t)}
+                    >
+                      <div className="flex items-center gap-1 leading-none">
+                        {st.isOtherWaitersTable && <Lock className="h-2.5 w-2.5 text-amber-600 shrink-0" />}
+                        {st.isMyTable && !isCurrent && <Utensils className="h-2.5 w-2.5 text-primary shrink-0" />}
+                        <span>T-{t}</span>
+                      </div>
+                      {st.isOtherWaitersTable && (
+                        <span className="text-[9px] no-underline font-normal truncate max-w-full opacity-80 leading-none mt-0.5">
+                          {st.assignedWaiter?.split(" ")[0]}
+                        </span>
+                      )}
+                      {st.isMyTable && !isCurrent && (
+                        <span className="text-[9px] font-normal text-primary leading-none mt-0.5">Yours</span>
+                      )}
+                    </Button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Active dining occupied table banner (Add-on mode notice) */}
           {table && isAddOnOrder && (
@@ -553,14 +647,38 @@ function Cashier() {
 function Portions() {
   const { menu, set } = useStore();
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {menu.map((m) => (
-        <Card key={m.id} className="flex items-center justify-between p-4">
-          <span>{m.emoji} {m.name}</span>
-          <Input type="number" min={0} className="w-24" value={m.portions} aria-label={`${m.name} portions`}
-            onChange={(e) => set((s) => ({ ...s, menu: s.menu.map((x) => x.id === m.id ? { ...x, portions: Math.max(0, +e.target.value) } : x) }))} />
-        </Card>
-      ))}
+    <div className="space-y-6">
+      {MENU_SECTIONS.map((sec) => {
+        const items = menu.filter((m) => (m.section ?? "Veg") === sec);
+        if (items.length === 0) return null;
+        return (
+          <div key={sec} className="space-y-2.5">
+            <h2 className="text-lg font-semibold border-b border-border pb-1">{sec}</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {items.map((m) => (
+                <Card key={m.id} className="flex items-center justify-between p-4">
+                  <span>{m.emoji} {m.name}</span>
+                  <Input
+                    type="number"
+                    min={0}
+                    className="w-24"
+                    value={m.portions}
+                    aria-label={`${m.name} portions`}
+                    onChange={(e) =>
+                      set((s) => ({
+                        ...s,
+                        menu: s.menu.map((x) =>
+                          x.id === m.id ? { ...x, portions: Math.max(0, +e.target.value) } : x
+                        ),
+                      }))
+                    }
+                  />
+                </Card>
+              ))}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -590,12 +708,20 @@ function Biometric() {
 }
 
 function StaffPage() {
+  const { helpRequests = [] } = useStore();
+  const openHelpCount = helpRequests.filter((r) => r.status !== "resolved").length;
+
   return (
     <main className="mx-auto max-w-5xl px-3 sm:px-6 py-6 sm:py-8 w-full overflow-x-hidden">
       <h1 className="mb-4 text-3xl sm:text-4xl">Staff console</h1>
       <Tabs defaultValue="waiter" className="w-full">
         <TabsList className="flex-wrap h-auto w-full justify-start gap-1 p-1">
-          <TabsTrigger value="waiter">Waiter</TabsTrigger>
+          <TabsTrigger value="waiter" className="gap-1.5">
+            Waiter
+            {openHelpCount > 0 && (
+              <Badge className="h-4 px-1.5 text-[10px] bg-amber-600 text-white">{openHelpCount}</Badge>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="cook">Cook</TabsTrigger>
           <TabsTrigger value="cashier">Cashier</TabsTrigger>
           <TabsTrigger value="portions">Portions</TabsTrigger>

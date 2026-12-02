@@ -3,26 +3,33 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useStore, priceOf } from "@/lib/store";
 import { ItemPicker, cartItems } from "@/components/ItemPicker";
+import { AskForHelpDialog, HelpRequestPanel } from "@/components/HelpRequestPanel";
 import { validateOrderTime, validateEventDate, eventDeposit, canCancelEvent } from "@/lib/rules";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import {
   PartyPopper,
   Calendar,
-  Users,
-  Phone,
   ShieldCheck,
   Clock,
   CheckCircle2,
   XCircle,
-  AlertCircle,
-  Sparkles,
   Info,
+  UtensilsCrossed,
+  ShoppingBag,
+  BellRing,
 } from "lucide-react";
 
 export const Route = createFileRoute("/order")({
@@ -38,28 +45,168 @@ export const Route = createFileRoute("/order")({
 
 const fmt = (t: number) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
+const TABLES = Array.from({ length: 20 }, (_, i) => String(i + 1));
+
 function FoodOrder() {
   const { menu, set, uid } = useStore();
-  const [type, setType] = useState<"dine-in" | "takeaway">("dine-in");
-  const [name, setName] = useState(""); const [when, setWhen] = useState(""); const [cart, setCart] = useState<Record<string, number>>({});
-  const items = cartItems(cart); const total = priceOf(menu, items);
+  const [mode, setMode] = useState<"self-table" | "dine-in" | "takeaway">("self-table");
+  const [table, setTable] = useState("1");
+  const [name, setName] = useState("");
+  const [when, setWhen] = useState("");
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const items = cartItems(cart);
+  const total = priceOf(menu, items);
+
   const submit = (): void => {
-    if (!name || !when || !items.length) return void toast.error("Add your name, time and at least one dish.");
-    const err = validateOrderTime(type, new Date(when)); if (err) return void toast.error(err);
-    set((s) => ({ ...s,
+    if (!items.length) return void toast.error("Select at least one dish or drink.");
+
+    if (mode === "self-table") {
+      if (!table) return void toast.error("Please select your table number.");
+      const label = name.trim() ? `${name.trim()} · Table ${table} Self-Order` : `Table ${table} · Self-Order`;
+      set((s) => ({
+        ...s,
+        menu: s.menu.map((m) => ({ ...m, portions: m.portions - (cart[m.id] ?? 0) })),
+        orders: [
+          ...s.orders,
+          {
+            id: uid(),
+            source: "customer",
+            type: "table",
+            customer: label,
+            table,
+            items,
+            scheduledFor: Date.now(),
+            createdAt: Date.now(),
+            status: "placed",
+            total,
+          },
+        ],
+      }));
+      setCart({});
+      toast.success(`Self-order sent to kitchen for Table ${table}! Sit tight — our team is preparing it.`);
+      return;
+    }
+
+    if (!name.trim() || !when) return void toast.error("Add your name, time and at least one dish.");
+    const err = validateOrderTime(mode, new Date(when));
+    if (err) return void toast.error(err);
+
+    set((s) => ({
+      ...s,
       menu: s.menu.map((m) => ({ ...m, portions: m.portions - (cart[m.id] ?? 0) })),
-      orders: [...s.orders, { id: uid(), source: "customer", type, customer: name, items, scheduledFor: new Date(when).getTime(), createdAt: Date.now(), status: "placed", total }] }));
-    setCart({}); toast.success(`Order placed for ${fmt(new Date(when).getTime())}. Pay at the counter.`);
+      orders: [
+        ...s.orders,
+        {
+          id: uid(),
+          source: "customer",
+          type: mode,
+          customer: name.trim(),
+          items,
+          scheduledFor: new Date(when).getTime(),
+          createdAt: Date.now(),
+          status: "placed",
+          total,
+        },
+      ],
+    }));
+    setCart({});
+    toast.success(`Order placed for ${fmt(new Date(when).getTime())}. Pay at the counter.`);
   };
+
   return (
-    <Card className="space-y-5 p-6">
-      <div className="flex gap-2">{(["dine-in", "takeaway"] as const).map((t) => <Button key={t} variant={type === t ? "default" : "outline"} onClick={() => setType(t)}>{t === "dine-in" ? "Advance order (3h)" : "Takeaway (1h)"}</Button>)}</div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div><Label>Your name</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
-        <div><Label>{type === "dine-in" ? "Serve at" : "Pick up at"}</Label><Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></div>
+    <Card className="space-y-5 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant={mode === "self-table" ? "default" : "outline"}
+            onClick={() => setMode("self-table")}
+            className="gap-1.5"
+          >
+            <UtensilsCrossed className="h-4 w-4" />
+            Order by Yourself (Table)
+          </Button>
+          <Button
+            type="button"
+            variant={mode === "dine-in" ? "default" : "outline"}
+            onClick={() => setMode("dine-in")}
+            className="gap-1.5"
+          >
+            <Clock className="h-4 w-4" />
+            Advance order (3h)
+          </Button>
+          <Button
+            type="button"
+            variant={mode === "takeaway" ? "default" : "outline"}
+            onClick={() => setMode("takeaway")}
+            className="gap-1.5"
+          >
+            <ShoppingBag className="h-4 w-4" />
+            Takeaway (1h)
+          </Button>
+        </div>
+        <AskForHelpDialog triggerLabel="Need Help?" variant="ghost" />
       </div>
+
+      {mode === "self-table" ? (
+        <div className="space-y-3">
+          <div className="rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs text-foreground">
+            <strong>Self-Order Mode:</strong> Seated at the restaurant? Pick your table and order directly from Veg, Non-Veg, Starter &amp; Drinks — sent straight to our kitchen without waiting for a waiter.
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>Your Table Number</Label>
+              <Select value={table} onValueChange={setTable}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Choose your table..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {TABLES.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      Table {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Your Name (Optional)</Label>
+              <Input
+                placeholder="e.g. Aarav"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label>Your name</Label>
+            <Input placeholder="Enter your name" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>{mode === "dine-in" ? "Serve at" : "Pick up at"}</Label>
+            <Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+          </div>
+        </div>
+      )}
+
       <ItemPicker menu={menu} cart={cart} setCart={setCart} />
-      <div className="flex items-center justify-between border-t border-border pt-4"><span className="text-lg font-semibold">Total ₹{total}</span><Button onClick={submit}>Place order</Button></div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        <div>
+          <span className="text-lg font-semibold">Total ₹{total}</span>
+          {items.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {items.reduce((s, i) => s + i.qty, 0)} item(s) selected · Pay at counter or with cashier
+            </p>
+          )}
+        </div>
+        <Button size="lg" onClick={submit}>
+          {mode === "self-table" ? `Place Self-Order Now · ₹${total}` : `Place order · ₹${total}`}
+        </Button>
+      </div>
     </Card>
   );
 }
@@ -419,12 +566,24 @@ function MyBookings() {
 function OrderPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-10">
-      <h1 className="mb-6 text-4xl">Order & events</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-4xl">Order &amp; events</h1>
+        <AskForHelpDialog triggerLabel="Ask for Help" variant="outline" />
+      </div>
       <Tabs defaultValue="food">
-        <TabsList><TabsTrigger value="food">Food order</TabsTrigger><TabsTrigger value="event">Book an event</TabsTrigger><TabsTrigger value="mine">Bookings</TabsTrigger></TabsList>
+        <TabsList className="flex-wrap h-auto">
+          <TabsTrigger value="food">Food order</TabsTrigger>
+          <TabsTrigger value="event">Book an event</TabsTrigger>
+          <TabsTrigger value="mine">Bookings</TabsTrigger>
+          <TabsTrigger value="help" className="gap-1.5">
+            <BellRing className="h-3.5 w-3.5" />
+            Ask for help
+          </TabsTrigger>
+        </TabsList>
         <TabsContent value="food"><FoodOrder /></TabsContent>
         <TabsContent value="event"><EventBooking /></TabsContent>
         <TabsContent value="mine"><MyBookings /></TabsContent>
+        <TabsContent value="help"><HelpRequestPanel /></TabsContent>
       </Tabs>
     </main>
   );
